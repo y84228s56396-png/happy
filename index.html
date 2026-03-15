@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每日飲食熱量統計 (Calorie Tracker)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <!-- Ionicons for some icons -->
+    <script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+</head>
+<body>
+    <div class="background-animation"></div>
+    <div class="container">
+        <header>
+            <div class="header-top">
+                <h1><ion-icon name="nutrition-outline"></ion-icon> 每日熱量</h1>
+                <div class="header-controls">
+                    <select id="user-selector" class="user-selector" title="選擇家庭成員">
+                        <option value="user1">👨 成員 1 (User 1)</option>
+                        <option value="user2">👩 成員 2 (User 2)</option>
+                        <option value="user3">👦 成員 3 (User 3)</option>
+                        <option value="user4">👧 成員 4 (User 4)</option>
+                        <option value="user5">👴👵 成員 5 (User 5)</option>
+                    </select>
+                    <button id="settings-btn" class="btn-icon" title="設定與基礎代謝率"><ion-icon name="settings-outline"></ion-icon></button>
+                </div>
+            </div>
+            
+            <div class="date-selector">
+                <button id="prev-date-btn" class="btn-icon"><ion-icon name="chevron-back-outline"></ion-icon></button>
+                <h3 id="current-date-display">2026-03-15</h3>
+                <button id="next-date-btn" class="btn-icon"><ion-icon name="chevron-forward-outline"></ion-icon></button>
+            </div>
+        </header>
+
+        <main>
+            <section class="add-food-section glass-panel">
+                <h2>新增食物</h2>
+                <form id="add-food-form">
+                    <div class="form-group">
+                        <label for="category-select">食物分類</label>
+                        <select id="category-select" required>
+                            <option value="" disabled selected>請選擇分類...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="food-select">食物名稱</label>
+                        <select id="food-select" required disabled>
+                            <option value="" disabled selected>請先選擇分類...</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="serving-input">份量</label>
+                        <div class="input-with-unit">
+                            <input type="number" id="serving-input" min="0.1" step="0.1" value="1" required>
+                            <span class="unit" id="serving-unit">份</span>
+                        </div>
+                    </div>
+
+                    <div class="selected-food-info" id="selected-food-info" style="display: none;">
+                        <span class="info-calories"></span> 
+                        <span class="info-details"></span>
+                    </div>
+
+                    <div class="button-group" style="display: flex; gap: 0.5rem; flex-direction: column;">
+                        <button type="submit" class="btn-primary" id="add-btn">
+                            <ion-icon name="add-circle-outline"></ion-icon> 手動加入今日紀錄
+                        </button>
+                        <button type="button" class="btn-secondary" id="scan-photo-btn" title="上傳食物照片AI辨識熱量">
+                            <ion-icon name="camera-outline"></ion-icon> AI 拍照掃描計算
+                        </button>
+                    </div>
+                </form>
+                
+                <!-- Hidden file input for camera/gallery -->
+                <input type="file" id="photo-upload-input" accept="image/*" capture="environment" style="display: none;">
+            </section>
+
+            <section class="summary-section glass-panel">
+                
+                <div class="calories-ring">
+                    <svg viewBox="0 0 36 36" class="circular-chart">
+                        <path class="circle-bg"
+                            d="M18 2.0845
+                            a 15.9155 15.9155 0 0 1 0 31.831
+                            a 15.9155 15.9155 0 0 1 0 -31.831"
+                        />
+                        <path class="circle"
+                            stroke-dasharray="0, 100"
+                            d="M18 2.0845
+                            a 15.9155 15.9155 0 0 1 0 31.831
+                            a 15.9155 15.9155 0 0 1 0 -31.831"
+                        />
+                    </svg>
+                    <div class="calories-text">
+                        <span id="total-calories">0</span>
+                        <span class="unit">大卡 (kcal)</span>
+                    </div>
+                </div>
+
+                <!-- Warning Graphic -->
+                <div id="warning-container" class="warning-container hidden">
+                    <img src="warning.png" alt="Exceeded Calories Warning" class="nurse-warning">
+                    <div class="warning-bubble">超過基礎代謝率了！<br>請注意飲食控制！</div>
+                </div>
+                
+                <div class="daily-goal-controls">
+                     <span title="您每日的基礎代謝率/目標熱量">每日攝取上限 (大卡): <span id="bmr-display">2000</span></span>
+                </div>
+
+                <!-- Nurse Advice Panel -->
+                <div id="nurse-advice-panel" class="advice-panel hidden">
+                    <h4><ion-icon name="medkit-outline"></ion-icon> 小護士的飲食建議</h4>
+                    <p id="nurse-advice-text"></p>
+                </div>
+            </section>
+
+            <!-- Trend Chart Section -->
+            <section class="trend-section glass-panel">
+                <h2>📊 近期熱量趨勢</h2>
+                <div class="chart-container" style="position: relative; height: 250px; width: 100%;">
+                    <canvas id="calorieTrendChart"></canvas>
+                </div>
+            </section>
+
+            <section class="food-log-section glass-panel">
+                <div class="log-header">
+                    <h2>此日紀錄</h2>
+                    <div class="log-actions">
+                        <button class="btn-text" id="export-pdf-btn" title="匯出個人所有飲食紀錄"><ion-icon name="download-outline"></ion-icon> 匯出 PDF 表格</button>
+                        <button class="btn-text" id="clear-all-btn"><ion-icon name="trash-outline"></ion-icon> 清空此日</button>
+                    </div>
+                </div>
+                <div class="empty-state" id="empty-state">
+                    <ion-icon name="document-text-outline"></ion-icon>
+                    <p>本日尚未有任何紀錄</p>
+                </div>
+                <ul class="food-list" id="food-list">
+                </ul>
+            </section>
+        </main>
+    </div>
+
+    <!-- Settings Modal for BMR -->
+    <div id="settings-modal" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <div class="modal-header">
+                <h2><ion-icon name="body-outline"></ion-icon> 個人資料與基礎代謝率 (BMR)</h2>
+                <button id="close-modal-btn" class="btn-icon"><ion-icon name="close-outline"></ion-icon></button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-description">編輯成員名稱與計算基礎代謝率。</p>
+                <form id="bmr-form">
+                    <div class="form-group">
+                        <label for="custom-user-name">此成員自訂名稱</label>
+                        <input type="text" id="custom-user-name" placeholder="請輸入您想顯示的名稱 (選填)">
+                    </div>
+                
+                    <div class="form-group row">
+                        <div class="half">
+                            <label for="gender">性別</label>
+                            <select id="gender" required>
+                                <option value="male">男性</option>
+                                <option value="female">女性</option>
+                            </select>
+                        </div>
+                        <div class="half">
+                            <label for="age">年齡 (歲)</label>
+                            <input type="number" id="age" min="1" max="120" value="25" required>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group row">
+                        <div class="half">
+                            <label for="height">身高 (cm)</label>
+                            <input type="number" id="height" min="50" max="250" value="170" required>
+                        </div>
+                        <div class="half">
+                            <label for="weight">體重 (kg)</label>
+                            <input type="number" id="weight" min="20" max="300" value="65" required>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group health-conditions-group">
+                        <label>常見慢性病 / 健康狀況 (可多選，用於精準飲食建議)</label>
+                        <div class="checkbox-grid">
+                            <label class="checkbox-label"><input type="checkbox" id="cond-diabetes"> 糖尿病</label>
+                            <label class="checkbox-label"><input type="checkbox" id="cond-hypertension"> 高血壓</label>
+                            <label class="checkbox-label"><input type="checkbox" id="cond-cholesterol"> 高血脂</label>
+                            <label class="checkbox-label"><input type="checkbox" id="cond-kidney"> 腎臟病</label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="activity">活動量 (TDEE 計算)</label>
+                        <select id="activity" required>
+                            <option value="1.2">久坐 (辦公室工作，少運動)</option>
+                            <option value="1.375">輕度活動 (每週運動1-3天)</option>
+                            <option value="1.55">中度活動 (每週運動3-5天)</option>
+                            <option value="1.725">高度活動 (每週運動6-7天)</option>
+                            <option value="1.9">極度活動 (高強度勞力/運動員)</option>
+                        </select>
+                    </div>
+
+                    <div class="bmr-result-box">
+                        <div class="result-item">基礎代謝率 (BMR): <strong id="calc-bmr">--</strong> 大卡</div>
+                        <div class="result-item">每日總消耗量 (TDEE): <strong id="calc-tdee">--</strong> 大卡</div>
+                    </div>
+
+                    <button type="submit" class="btn-primary">儲存並設為每日上限</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Scanning Modal -->
+    <div id="ai-scan-modal" class="modal hidden">
+        <div class="modal-content glass-panel" style="text-align: center; max-width: 400px;">
+            <div class="modal-header">
+                <h2><ion-icon name="scan-outline"></ion-icon> AI 食物熱量辨識中</h2>
+                <button id="close-scan-modal-btn" class="btn-icon"><ion-icon name="close-outline"></ion-icon></button>
+            </div>
+            
+            <div class="scanner-container">
+                <img id="scan-image-preview" src="" alt="Food preview">
+                <div class="scanner-laser" id="scanner-laser"></div>
+                <div class="scanner-overlay" id="scanner-overlay">
+                    <p class="scanning-text">Analyzing image data...</p>
+                </div>
+            </div>
+
+            <div id="scan-results-container" class="hidden" style="margin-top: 1.5rem; text-align: left;">
+                <h3 style="margin-bottom: 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 0.5rem;">辨識結果：</h3>
+                <div id="scan-detected-items" style="max-height: 150px; overflow-y: auto;">
+                    <!-- Detected items injected here -->
+                </div>
+                <div style="font-size: 1.2rem; font-weight: bold; margin-top: 1rem; color: var(--danger-color);">
+                    預估總熱量: <span id="scan-total-calories">0</span> 大卡
+                </div>
+                <button id="add-scanned-items-btn" class="btn-primary" style="margin-top: 1rem;">
+                    <ion-icon name="checkmark-circle-outline"></ion-icon> 全部加入今日紀錄
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- jsPDF & AutoTable for PDF Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <!-- Chart.js for Trend Graph -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="foodData.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
